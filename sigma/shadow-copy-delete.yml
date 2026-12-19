@@ -1,0 +1,23 @@
+title: Volume Shadow Copy Deletion
+name: shadow-copy-delete
+status: experimental
+description: vssadmin or wmic used to delete shadow copies, commonly a ransomware precursor.
+author: nicksctf-art
+tags:
+  - attack.impact
+  - attack.t1490
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_vssadmin:
+    CommandLine|contains|all:
+      - 'vssadmin'
+      - 'delete'
+      - 'shadows'
+  selection_wmic:
+    CommandLine|contains: 'wmic shadowcopy delete'
+  condition: selection_vssadmin or selection_wmic
+falsepositives:
+  - Backup software housekeeping (rare).
+level: critical

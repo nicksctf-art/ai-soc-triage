@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import datetime, timedelta
 import re
 from dataclasses import dataclass, field
 
@@ -37,20 +38,46 @@ def _ps_encoded(c: str) -> bool:
     return any(t == "ec" or "encodedcommand".startswith(t) for t in _FLAG.findall(c))
 
 
+def _has_flag(c: str, *names: str) -> bool:
+    """True if the command line carries any of the flags, with '-', '/' or unicode-dash prefixes."""
+    return any(t in names for t in _FLAG.findall(c))
+
+
 _SINGLE = [
     ("powershell-encoded-command", "T1059.001", "Execution", "high",
      _ps_encoded),
     ("lsass-credential-dump", "T1003.001", "Credential Access", "critical",
      lambda c: "lsass" in c and any(k in c for k in ("procdump", "comsvcs", "minidump", "sekurlsa"))),
     ("schtasks-persistence", "T1053.005", "Persistence", "medium",
-     lambda c: "schtasks" in c and "/create" in c),
+     lambda c: "schtasks" in c and _has_flag(c, "create")),
     ("certutil-download", "T1105", "Command and Control", "high",
-     lambda c: "certutil" in c and "-urlcache" in c),
+     lambda c: "certutil" in c and _has_flag(c, "urlcache", "verifyctl")),
     ("shadow-copy-delete", "T1490", "Impact", "critical",
      lambda c: ("vssadmin" in c and "delete" in c and "shadows" in c) or "wmic shadowcopy delete" in c),
 ]
 
 BRUTE_FORCE_THRESHOLD = 5
+BRUTE_FORCE_WINDOW = timedelta(minutes=10)
+
+
+def _ts(e: dict) -> datetime | None:
+    """Parse the event timestamp (ISO-8601, 'Z' ok). None if absent or malformed."""
+    try:
+        return datetime.fromisoformat(str(e["ts"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return None
+
+
+def _burst(times: list[datetime]) -> tuple[datetime, datetime] | None:
+    """First run of >= BRUTE_FORCE_THRESHOLD failures inside BRUTE_FORCE_WINDOW (times sorted)."""
+    n = BRUTE_FORCE_THRESHOLD
+    for i in range(len(times) - n + 1):
+        if times[i + n - 1] - times[i] <= BRUTE_FORCE_WINDOW:
+            j = i + n - 1
+            while j + 1 < len(times) and times[j + 1] - times[i] <= BRUTE_FORCE_WINDOW:
+                j += 1
+            return times[i], times[j]
+    return None
 
 
 def detect(events: list[dict]) -> list[Finding]:
@@ -63,22 +90,35 @@ def detect(events: list[dict]) -> list[Finding]:
             if c and test(padded):
                 findings.append(Finding(name, tech, tactic, sev, str(e.get("host", "?")), [_line(e)]))
 
-    failures: dict[tuple[str, str], list[int]] = defaultdict(list)
-    successes: dict[tuple[str, str], list[int]] = defaultdict(list)
+    # Brute force: >= threshold failures per (host, src_ip) within the window, ordered by ts, not
+    # file order. Events with no parsable ts fall back to file order and a count-only check.
+    fails: dict[tuple[str, str], list[tuple[int, datetime | None]]] = defaultdict(list)
+    oks: dict[tuple[str, str], list[tuple[int, datetime | None]]] = defaultdict(list)
     for idx, e in enumerate(events):
         if e.get("src_ip"):
             key = (str(e.get("host", "?")), str(e["src_ip"]))
             if e.get("event") == "login_failed":
-                failures[key].append(idx)
+                fails[key].append((idx, _ts(e)))
             elif e.get("event") == "login_success":
-                successes[key].append(idx)
-    for (host, ip), idxs in failures.items():
-        if len(idxs) >= BRUTE_FORCE_THRESHOLD:
-            # Escalate only for a success on the same host AFTER the failure run began.
-            later = any(s > idxs[0] for s in successes.get((host, ip), []))
-            findings.append(Finding("auth-brute-force", "T1110", "Credential Access",
-                                    "high" if later else "medium", host,
-                                    [f"{len(idxs)} failed logins from {ip}" + (" then a success" if later else "")]))
+                oks[key].append((idx, _ts(e)))
+    for (host, ip), fl in fails.items():
+        if len(fl) < BRUTE_FORCE_THRESHOLD:
+            continue
+        sl = oks.get((host, ip), [])
+        if all(t for _, t in fl):
+            burst = _burst(sorted(t for _, t in fl))
+            if not burst:
+                continue
+            start, end = burst
+            later = any(t and start <= t <= end + BRUTE_FORCE_WINDOW for _, t in sl)
+            count = sum(1 for _, t in fl if start <= t <= end)
+        else:  # degraded mode: no usable timestamps
+            first = min(i for i, _ in fl)
+            later = any(i > first for i, _ in sl)
+            count = len(fl)
+        findings.append(Finding("auth-brute-force", "T1110", "Credential Access",
+                                "high" if later else "medium", host,
+                                [f"{count} failed logins from {ip}" + (" then a success" if later else "")]))
     findings.sort(key=lambda f: -SEVERITY_ORDER[f.severity])
     return findings
 

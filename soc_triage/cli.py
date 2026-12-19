@@ -1,4 +1,4 @@
-"""Command line: python -m soc_triage events.jsonl [--llm] [--json]"""
+"""Command line: python -m soc_triage events.jsonl [--format jsonl|sysmon|winsec] [--llm] [--json]"""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +6,7 @@ import json
 import sys
 
 from . import ioc
+from .formats import FORMATS, load_windows
 from .llm import summarise
 from .rules import detect, overall_severity
 
@@ -32,8 +33,8 @@ def load_events(path: str) -> list[dict]:
     return events
 
 
-def run(path: str, use_llm: bool = False) -> dict:
-    events = load_events(path)
+def run(path: str, use_llm: bool = False, fmt: str = "jsonl") -> dict:
+    events = load_events(path) if fmt == "jsonl" else load_windows(path, fmt)
     findings = detect(events)
     client = None
     if use_llm:
@@ -52,10 +53,12 @@ def run(path: str, use_llm: bool = False) -> dict:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="soc_triage", description="ATT&CK-mapped log triage")
     p.add_argument("events", help="JSONL file of events")
+    p.add_argument("--format", choices=FORMATS, default="jsonl",
+                   help="jsonl (native), sysmon (EventID 1) or winsec (4624/4625/4688) JSON export")
     p.add_argument("--llm", action="store_true", help="add a Claude summary (needs ANTHROPIC_API_KEY)")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     args = p.parse_args(argv)
-    report = run(args.events, args.llm)
+    report = run(args.events, args.llm, args.format)
     if args.json:
         print(json.dumps(report, indent=2))
     else:

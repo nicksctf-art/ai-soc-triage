@@ -1,0 +1,22 @@
+title: PowerShell Encoded Command
+name: powershell-encoded-command
+status: experimental
+description: PowerShell launched with an -EncodedCommand style flag (any prefix, '-' or '/').
+author: nicksctf-art
+tags:
+  - attack.execution
+  - attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+  selection_flag:
+    CommandLine|re: '(?i)\s[-/\u2013\u2014](e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)\s'
+  condition: selection_img and selection_flag
+falsepositives:
+  - Some management and deployment tooling passes encoded commands.
+level: high

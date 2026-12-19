@@ -1,0 +1,22 @@
+title: Scheduled Task Creation via schtasks
+name: schtasks-persistence
+status: experimental
+description: schtasks used with a create flag ('/' or '-' prefix).
+author: nicksctf-art
+tags:
+  - attack.persistence
+  - attack.t1053.005
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith: '\schtasks.exe'
+  selection_flag:
+    CommandLine|contains:
+      - ' /create '
+      - ' -create '
+  condition: selection_img and selection_flag
+falsepositives:
+  - Software installers and admin scripts create tasks legitimately.
+level: medium

@@ -1,0 +1,21 @@
+title: Authentication Brute Force (correlation)
+name: auth-brute-force
+status: experimental
+description: >
+  5 or more failed logons (EventID 4625) from one source IP to one host within 10 minutes.
+  Escalate when a success (4624) from the same IP follows within the window.
+author: nicksctf-art
+tags:
+  - attack.credential_access
+  - attack.t1110
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+  condition: selection | count() by IpAddress, Computer >= 5
+  timeframe: 10m
+falsepositives:
+  - Misconfigured service accounts, NAT'd users behind one IP.
+level: medium

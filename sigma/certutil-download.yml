@@ -1,0 +1,22 @@
+title: certutil Used to Download Files
+name: certutil-download
+status: experimental
+description: certutil with -urlcache or -verifyctl (both can fetch remote content).
+author: nicksctf-art
+tags:
+  - attack.command_and_control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith: '\certutil.exe'
+  selection_flag:
+    CommandLine|contains:
+      - 'urlcache'
+      - 'verifyctl'
+  condition: selection_img and selection_flag
+falsepositives:
+  - Rare; certificate tooling that fetches from an internal CA.
+level: high
