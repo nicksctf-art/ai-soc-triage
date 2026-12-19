@@ -73,6 +73,7 @@ def summarise(findings: list[Finding], client=None) -> dict:
     """Summarise with Claude when a client is given, else (or on any failure) use rules."""
     if client is None or not findings:
         return deterministic_summary(findings)
+    parsed = None
     try:
         msg = client.messages.create(
             model=DEFAULT_MODEL, max_tokens=600, system=SYSTEM,
@@ -81,7 +82,7 @@ def summarise(findings: list[Finding], client=None) -> dict:
         parsed = parse_reply(msg.content[0].text)
     except Exception as exc:  # network/API errors must not break triage, but must not be silent
         print(f"warning: LLM summary failed ({type(exc).__name__}); using rules summary", file=sys.stderr)
-        parsed = None
+        return deterministic_summary(findings)
     if parsed is None:
         print("warning: LLM reply failed validation; using rules summary", file=sys.stderr)
     return parsed or deterministic_summary(findings)

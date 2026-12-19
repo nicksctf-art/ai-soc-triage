@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import re
 from dataclasses import dataclass, field
 
 SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -25,9 +26,20 @@ def _line(e: dict) -> str:
     return f"{e.get('ts', '?')} {e.get('host', '?')} {e.get('user', '?')}: {str(e.get('cmdline') or e.get('event'))[:160]}"
 
 
+_PS = re.compile(r"\b(?:powershell|pwsh)(?:\.exe)?\b")
+_FLAG = re.compile(r"[\s\"'][-/\u2013\u2014]([a-z]+)")
+
+
+def _ps_encoded(c: str) -> bool:
+    """PowerShell accepts any prefix of -EncodedCommand (-e, -ec, -enc ...), plus '/' and dash variants."""
+    if not _PS.search(c):
+        return False
+    return any(t == "ec" or "encodedcommand".startswith(t) for t in _FLAG.findall(c))
+
+
 _SINGLE = [
     ("powershell-encoded-command", "T1059.001", "Execution", "high",
-     lambda c: ("powershell" in c or "pwsh" in c) and any(f in c for f in (" -enc ", " -ec ", " -encodedcommand ", " -e "))),
+     _ps_encoded),
     ("lsass-credential-dump", "T1003.001", "Credential Access", "critical",
      lambda c: "lsass" in c and any(k in c for k in ("procdump", "comsvcs", "minidump", "sekurlsa"))),
     ("schtasks-persistence", "T1053.005", "Persistence", "medium",

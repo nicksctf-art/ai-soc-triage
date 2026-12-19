@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
         for f in report["findings"]:
             print(f"  [{f['severity']}] {f['technique']} {f['rule']} on {_clean(f['host'])}")
         print(f"Summary: {_clean(report['triage']['summary'])}")
+        for step in report["triage"]["next_steps"]:
+            print(f"  - {_clean(step)}")
     return 0 if report["severity"] in ("none", "low") else 2
 
 

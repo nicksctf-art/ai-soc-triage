@@ -43,7 +43,7 @@ medium-or-higher severity, so it can gate a pipeline. IOCs are extracted and def
 
 ## Tests
 ```bash
-pip install pytest && pytest -v     # 19 tests, no network needed
+pip install pytest && pytest -v     # 22 tests, no network needed
 ```
 Covers every rule (and benign negatives), brute-force thresholds, IOC extraction,
 tag break-out, schema validation, API failure fallback, and the end-to-end sample.

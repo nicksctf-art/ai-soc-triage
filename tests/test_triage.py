@@ -155,3 +155,21 @@ def test_brute_force_success_must_come_after_failures():
 
 def test_pwsh_and_ec_variants_detected():
     assert detect([ev("pwsh -ec SQBF")])[0].technique == "T1059.001"
+
+
+def test_powershell_prefix_variants_and_no_substring_false_positive():
+    for cmd in ("powershell -en SQBF", "powershell -enco SQBF", "powershell\t-enc SQBF",
+                "powershell -EncodedCommand:SQBF", 'powershell "-enc" SQBF', "powershell /enc SQBF",
+                "powershell \u2013enc SQBF", "pwsh -e SQBF"):
+        assert detect([ev(cmd)]), cmd
+    assert not detect([ev("notpwshtool -e x")])
+    assert not detect([ev("powershell -ExecutionPolicy Bypass -File a.ps1")])
+
+
+def test_dump_file_not_reported_as_domain():
+    assert ioc.extract("saved to t.dmp and a.zip")["domains"] == []
+
+
+def test_api_exception_warns_once(capsys):
+    summarise([finding()], FakeClient(boom=True))
+    assert capsys.readouterr().err.count("warning") == 1

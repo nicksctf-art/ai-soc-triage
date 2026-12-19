@@ -12,7 +12,7 @@ _MD5 = re.compile(r"\b[a-fA-F0-9]{32}\b")
 _DOMAIN = re.compile(r"\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b", re.I)
 
 # File extensions that look like domains but are not.
-_FAKE_TLDS = {"exe", "dll", "bat", "ps1", "txt", "log", "sys", "tmp", "dat", "json", "py", "sh"}
+_FAKE_TLDS = {"exe", "dll", "bat", "ps1", "txt", "log", "sys", "tmp", "dat", "json", "py", "sh", "dmp", "zip", "lnk", "msi", "vbs", "js"}
 
 
 def refang(text: str) -> str:
